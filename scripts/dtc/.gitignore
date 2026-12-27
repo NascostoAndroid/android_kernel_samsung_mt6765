@@ -1,1 +1,2 @@
-dtc
+# Prebuilt host executable; rebuild from AOSP system/libufdt instead.
+ufdt_apply_overlay

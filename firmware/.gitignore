@@ -4,3 +4,11 @@
 *.csp
 *.dsp
 ihex2fw
+# Arm Mali Valhall workaround firmware; redistribution permission not present
+# in this checkout. Obtain it separately from an authorized vendor source.
+valhall-1691526.wa
+
+# A125M touch-controller images are explicitly tracked after provenance audit.
+!abov/a96t356_a12_*.bin
+!tsp_novatek/nt36525_a12_*.bin
+!tsp_novatek/nt36675_a12_*.bin

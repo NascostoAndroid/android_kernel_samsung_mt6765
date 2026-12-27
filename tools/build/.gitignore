@@ -1,1 +1,3 @@
 fixdep
+# GNU cpio is a host build/dependency artifact, not kernel source.
+cpio
