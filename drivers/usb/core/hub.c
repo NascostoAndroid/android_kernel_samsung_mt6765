@@ -18,6 +18,7 @@
 #include <linux/sched/mm.h>
 #include <linux/list.h>
 #include <linux/slab.h>
+#include <linux/kcov.h>
 #include <linux/ioctl.h>
 #include <linux/usb.h>
 #include <linux/usbdevice_fs.h>
@@ -50,6 +51,8 @@
 #define USB_TP_TRANSMISSION_DELAY_MAX	65535	/* ns */
 #define USB_PING_RESPONSE_TIME		400	/* ns */
 
+extern int deny_new_usb;
+
 /* Protect struct usb_device->state and ->children members
  * Note: Both are also protected by ->dev.sem, except that ->state can
  * change to USB_STATE_NOTATTACHED even when the semaphore isn't held. */
@@ -66,6 +69,45 @@ DEFINE_MUTEX(usb_port_peer_mutex);
 static bool blinkenlights;
 module_param(blinkenlights, bool, S_IRUGO);
 MODULE_PARM_DESC(blinkenlights, "true to cycle leds on hubs");
+
+#if defined(CONFIG_HQ_PROJECT_O22) || defined(CONFIG_HQ_PROJECT_O8)
+    /* modify code for O22 */
+#ifndef HQ_FACTORY_BUILD	//ss version
+int g_usb_connected_unconfigured = 0;
+EXPORT_SYMBOL(g_usb_connected_unconfigured);
+#endif
+#endif
+#ifdef CONFIG_HQ_PROJECT_HS03S
+    /* modify code for O6 */
+/*HS03s for SR-AL5625-01-282 by wenyaqi at 20210426 start*/
+#ifndef HQ_FACTORY_BUILD	//ss version
+int g_usb_connected_unconfigured = 0;
+EXPORT_SYMBOL(g_usb_connected_unconfigured);
+#endif
+/*HS03s for SR-AL5625-01-282 by wenyaqi at 20210426 end*/
+#endif
+#ifdef CONFIG_HQ_PROJECT_HS04
+    /* modify code for O6 */
+/*HS03s for SR-AL5625-01-282 by wenyaqi at 20210426 start*/
+#ifndef HQ_FACTORY_BUILD	//ss version
+int g_usb_connected_unconfigured = 0;
+EXPORT_SYMBOL(g_usb_connected_unconfigured);
+#endif
+/*HS03s for SR-AL5625-01-282 by wenyaqi at 20210426 end*/
+#endif
+#ifdef CONFIG_HQ_PROJECT_OT8
+    /* modify code for O8 */
+#ifndef HQ_FACTORY_BUILD	//ss version
+int g_usb_connected_unconfigured = 0;
+EXPORT_SYMBOL(g_usb_connected_unconfigured);
+#endif
+/*TabA7 Lite  code for SR-AX3565-01-110 by gaoxugang at 20201124 start*/
+#if !defined(HQ_FACTORY_BUILD)
+int g_sec_battery_cable_timeout = 0;
+EXPORT_SYMBOL(g_sec_battery_cable_timeout);
+#endif
+/*TabA7 Lite  code for SR-AX3565-01-110 by gaoxugang at 20201124 end*/
+#endif
 
 /*
  * Device SATA8000 FW1.0 from DATAST0R Technology Corp requires about
@@ -1581,11 +1623,21 @@ static int hub_configure(struct usb_hub *hub,
 					"insufficient power available "
 					"to use all downstream ports\n");
 		hub->mA_per_port = unit_load;	/* 7.2.1 */
+		/*HS03s for SR-AL5625-01-282 by wenyaqi at 20210426 start*/
+		#ifndef HQ_FACTORY_BUILD	//ss version
+		g_usb_connected_unconfigured = 1;
+		#endif
+		/*HS03s for SR-AL5625-01-282 by wenyaqi at 20210426 end*/
 
 	} else {	/* Self-powered external hub */
 		/* FIXME: What about battery-powered external hubs that
 		 * provide less current per port? */
 		hub->mA_per_port = full_load;
+		/*HS03s for SR-AL5625-01-282 by wenyaqi at 20210426 start*/
+		#ifndef HQ_FACTORY_BUILD	//ss version
+		g_usb_connected_unconfigured = 0;
+		#endif
+		/*HS03s for SR-AL5625-01-282 by wenyaqi at 20210426 end*/
 	}
 	if (hub->mA_per_port < full_load)
 		dev_dbg(hub_dev, "%umA bus power budget for each child\n",
@@ -5061,6 +5113,12 @@ static void hub_port_connect(struct usb_hub *hub, int port1, u16 portstatus,
 			goto done;
 		return;
 	}
+
+	if (deny_new_usb) {
+		dev_err(&port_dev->dev, "denied insert of USB device on port %d\n", port1);
+		goto done;
+	}
+
 	if (hub_is_superspeed(hub->hdev))
 		unit_load = 150;
 	else
@@ -5194,7 +5252,14 @@ static void hub_port_connect(struct usb_hub *hub, int port1, u16 portstatus,
 		status = hub_power_remaining(hub);
 		if (status)
 			dev_dbg(hub->intfdev, "%dmA power budget left\n", status);
-
+#ifdef CONFIG_HQ_PROJECT_OT8
+    	/* modify code for O8 */
+		/*TabA7 Lite  code for SR-AX3565-01-110 by gaoxugang at 20201124 start*/
+		#if !defined(HQ_FACTORY_BUILD)
+		g_sec_battery_cable_timeout = 0;
+		#endif
+		/*TabA7 Lite  code for SR-AX3565-01-110 by gaoxugang at 20201124 end*/
+#endif
 		return;
 
 loop_disable:
@@ -5223,6 +5288,14 @@ loop:
 	if (hub->hdev->parent ||
 			!hcd->driver->port_handed_over ||
 			!(hcd->driver->port_handed_over)(hcd, port1)) {
+#ifdef CONFIG_HQ_PROJECT_OT8
+    	/* modify code for O8 */
+		/*TabA7 Lite  code for SR-AX3565-01-110 by gaoxugang at 20201124 start*/
+		#if !defined(HQ_FACTORY_BUILD)
+		g_sec_battery_cable_timeout = 1;
+		#endif
+		/*TabA7 Lite  code for SR-AX3565-01-110 by gaoxugang at 20201124 end*/
+#endif
 		if (status != -ENOTCONN && status != -ENODEV)
 			dev_err(&port_dev->dev,
 					"unable to enumerate USB device\n");
@@ -5419,6 +5492,8 @@ static void hub_event(struct work_struct *work)
 	hub_dev = hub->intfdev;
 	intf = to_usb_interface(hub_dev);
 
+	kcov_remote_start_usb((u64)hdev->bus->busnum);
+
 	dev_dbg(hub_dev, "state %d ports %d chg %04x evt %04x\n",
 			hdev->state, hdev->maxchild,
 			/* NOTE: expects max 15 ports... */
@@ -5525,6 +5600,8 @@ out_hdev_lock:
 	/* Balance the stuff in kick_hub_wq() and allow autosuspend */
 	usb_autopm_put_interface(intf);
 	kref_put(&hub->kref, hub_release);
+
+	kcov_remote_stop();
 }
 
 static const struct usb_device_id hub_id_table[] = {
@@ -5891,11 +5968,6 @@ re_enumerate_no_bos:
  * the reset is over (using their post_reset method).
  *
  * Return: The same as for usb_reset_and_verify_device().
- * However, if a reset is already in progress (for instance, if a
- * driver doesn't have pre_reset() or post_reset() callbacks, and while
- * being unbound or re-bound during the ongoing reset its disconnect()
- * or probe() routine tries to perform a second, nested reset), the
- * routine returns -EINPROGRESS.
  *
  * Note:
  * The caller must own the device lock.  For example, it's safe to use
@@ -5928,10 +6000,6 @@ int usb_reset_device(struct usb_device *udev)
 		dev_dbg(&udev->dev, "%s for root hub!\n", __func__);
 		return -EISDIR;
 	}
-
-	if (udev->reset_in_progress)
-		return -EINPROGRESS;
-	udev->reset_in_progress = 1;
 
 	port_dev = hub->ports[udev->portnum - 1];
 
@@ -5997,7 +6065,6 @@ int usb_reset_device(struct usb_device *udev)
 
 	usb_autosuspend_device(udev);
 	memalloc_noio_restore(noio_flag);
-	udev->reset_in_progress = 0;
 	return ret;
 }
 EXPORT_SYMBOL_GPL(usb_reset_device);

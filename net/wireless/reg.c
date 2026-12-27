@@ -1009,7 +1009,9 @@ static int query_regdb(const char *alpha2)
 	return -ENODATA;
 }
 
-static void regdb_fw_cb(const struct firmware *fw, void *context)
+/*HS03S code for DEVAL5626-458 by wangzikang at 20210720 start*/
+void regdb_fw_cb(const struct firmware *fw, void *context)
+/*HS03S code for DEVAL5626-458 by wangzikang at 20210720 end*/
 {
 	int set_error = 0;
 	bool restore = true;
@@ -1047,7 +1049,12 @@ static void regdb_fw_cb(const struct firmware *fw, void *context)
 
 	release_firmware(fw);
 }
-
+/*HS03S code for DEVAL5626-458 by wangzikang at 20210720 start*/
+#ifndef HQ_FACTORY_BUILD	//ss version
+#include <mt-plat/mtk_boot_common.h>
+extern int hq_get_boot_mode(void);
+#endif
+/*HS03S code for DEVAL5626-458 by wangzikang at 20210720 end*/
 static int query_regdb_file(const char *alpha2)
 {
 	int err;
