@@ -1,0 +1,3 @@
+// SPDX-License-Identifier: GPL-2.0
+/* Projeto MTK do Galaxy A12 (SM-A125M), placa rev 07 */
+#include "../samsung/a12/a12_eur_open_w00_r07.dts"
