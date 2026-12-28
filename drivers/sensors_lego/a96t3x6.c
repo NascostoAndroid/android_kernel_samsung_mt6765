@@ -2852,36 +2852,31 @@ static int a96t3x6_fw_check(struct a96t3x6_data *data)
 	}
 
 	ret = a96t3x6_load_fw_kernel(data);
-
 	if (ret) {
-#ifdef CONFIG_SENSORS_FW_VENDOR
-		GRIP_ERR("fw was not loaded yet from ueventd\n");
-		return ret;
-#else
 		GRIP_ERR("failed load_fw_kernel(%d)\n", ret);
-#endif
-	} else
-		GRIP_INFO("fw version read success (%d)\n", ret);
+		return ret;
+	}
+	GRIP_INFO("fw version read success (%d)\n", ret);
 
 	ret = a96t3x6_get_fw_version(data, true);
-	if (ret)
+	if (ret) {
 		GRIP_ERR("i2c fail(%d), addr[%d]\n", ret, data->client->addr);
+		return ret;
+	}
 
 	if (data->md_ver != data->md_ver_bin) {
-		GRIP_ERR("MD version is different.(IC %x, BN %x). Do force FW update\n",
+		GRIP_ERR("MD version is different.(IC %x, BN %x)\n",
 			data->md_ver, data->md_ver_bin);
 		force = true;
 	}
 
 	if (data->fw_ver < data->fw_ver_bin || data->fw_ver > TEST_FIRMWARE_DETECT_VER
 				|| force == true || data->crc_check == CRC_FAIL) {
-		GRIP_ERR("excute fw update (0x%x -> 0x%x)\n",
+		GRIP_ERR("firmware mismatch (0x%x -> 0x%x)\n",
 			data->fw_ver, data->fw_ver_bin);
-		ret = a96t3x6_flash_fw(data, true, BUILT_IN);
-		if (ret)
-			GRIP_ERR("failed to a96t3x6_flash_fw (%d)\n", ret);
-		else
-			GRIP_INFO("fw update success\n");
+		/* Do not rewrite the sensor firmware during the initial port. */
+		GRIP_ERR("automatic firmware update disabled; leaving sensor inactive\n");
+		return -EINVAL;
 	}
 	return ret;
 }
